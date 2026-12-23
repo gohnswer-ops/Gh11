@@ -1,0 +1,53 @@
+name: Ghost Caffee 7.7.6 - Gradle 8.9 / Node 24 Actions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "**" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: assembleDebug (Gradle 8.9)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the exact Gradle version used by Ghost Caffee 7.7.5
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.9"
+
+      - name: Verify the actual build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          gradle --version
+          ACTUAL_GRADLE="$(gradle --version | awk '/^Gradle / { print $2; exit }')"
+          if [ "$ACTUAL_GRADLE" != "8.9" ]; then
+            echo "Expected Gradle 8.9 but received $ACTUAL_GRADLE"
+            exit 1
+          fi
+
+      - name: Build the debug APK
+        run: gradle --no-daemon --stacktrace --warning-mode all :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhostCaffee-7.7.6-debug-Gradle-8.9
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
